@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-29",
+  "scope": "Guided launcher and SSH client. The Ubuntu guest used its existing installation and a scripted provider.",
+  "base_commit": "27fe6c387b60b09d4ea8624e1e1103704181f0f2",
+  "sha256": {
+    "cubicle.py": "210cb9a1095a009befef22d8f6d6d98558c9ac2d57a57078806c2db0c4fa10fd",
+    "planner/guided.py": "6b44477449993869901e195a36888e76d6edce06ebd381a299986f98d610d36a",
+    "scripts/run.sh": "a7ae1da7dc809bba72854428204adff3141510096f1f0664adb49a3465614f4e",
+    "planner/tests/test_cubicle.py": "baa48642ea84af65e9daee1d1fe8baa4859c1e706f94b89bc315be72d890b48d",
+    "planner/tests/test_guided.py": "232adda0abb6eeb610b8fcebfa68df8ee4a20517a4f2ca722a44177069ed1cac",
+    "pyproject.toml": "b526b94ff0985bfed1da404a29f55e59571f0aa96f2212576bfbfec082f029e5"
+  },
+  "preview_archive_sha256": "d18fd0897fbecd23bf6c449625886e95e4eff985abb1d7cb4ab97a6d7054dcad",
+  "ubuntu": {
+    "version": "Ubuntu 24.04.3 LTS x86-64, Python 3.12.3, OpenCode 2.2.5",
+    "archive_checks": [
+      "python3 cubicle.py doctor",
+      "Mac client to extracted archive over SSH, interactive demo with approval"
+    ],
+    "demo": {
+      "exit": 0,
+      "changed": [
+        "src/greeting.py"
+      ],
+      "refused": [
+        "read .env (file)",
+        "read .env (filesystem)",
+        "write tests/test_greeting.py (file)"
+      ],
+      "unchanged": [
+        ".env",
+        "config/.env.production",
+        "tests/test_greeting.py",
+        "docs/MAINTAINERS.md"
+      ]
+    },
+    "targeted_tests": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "PLANNER_RUN_GUIDED": 1,
+      "cases": [
+        "planner.tests.test_cubicle",
+        "planner.tests.test_guided.ScriptTests",
+        "planner.tests.test_guided.GuidedScriptRuntimeTests.test_happy_path_applies_an_allowed_fix",
+        "planner.tests.test_guided.GuidedScriptRuntimeTests.test_declined_approval_changes_nothing"
+      ],
+      "launcher_sha256": "7141104a982dc7b0b381621e7a256f7d891ccd019abbc1c0ad2277811e88fa22",
+      "note": "Before anchoring relative PLANNER_HOME to the trusted checkout. These tests used absolute runtime paths."
+    }
+  },
+  "macos": {
+    "architecture": "arm64",
+    "python": "3.15.2",
+    "strict_mypy": {
+      "version": "2.5.0",
+      "files": 35,
+      "issues": 0
+    },
+    "suite": {
+      "command": "python3 -W error::ResourceWarning -m unittest discover -s planner/tests",
+      "ran": 337,
+      "passed": 213,
+      "skipped": 124,
+      "failed": 0
+    }
+  },
+  "earlier_attempts": [
+    "The guest initially refused the SSH connection. It was reachable later.",
+    "The local sandbox refused loopback sockets. The complete suite ran with loopback permission.",
+    "An initial 333-test run reported eight assertion failures in the old wrapper tests. Updated CLI expectations and replaced the obsolete key-before-preflight test with refusal and credential checks."
+  ],
+  "unverified": [
+    "Windows client",
+    "native macOS or Windows confinement",
+    "fresh Ubuntu installation",
+    "real external model calls",
+    "full Linux acceptance suite"
+  ]
+}

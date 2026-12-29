@@ -53,10 +53,17 @@ def show_policy(proposal: dict[str, Any]) -> str:
     def patterns(key: str) -> str:
         return ", ".join(printable(pattern) for pattern in policy[key]) or "nothing"
 
+    writes = set(policy["deny_write"])
+    common = dict.fromkeys(rule for rule in policy["deny_read"] if rule in writes)
+
+    def scope(key: str) -> str:
+        excluded = [printable(rule) for rule in policy["deny_" + key] if rule not in common]
+        return patterns(key) + ("  except " + ", ".join(excluded) if excluded and policy[key] else "")
+
     lines = ["Permissions for the worker, in " + printable(policy["root"]) + ":",
-             f"  read   {patterns('read')}" + (f"  except {patterns('deny_read')}" if policy["deny_read"] else ""),
-             f"  write  {patterns('write')}" + (f"  except {patterns('deny_write')}" if policy["deny_write"] else ""),
-             f"  tools  {patterns('tools')}"]
+             f"  read   {scope('read')}", f"  write  {scope('write')}", f"  tools  {patterns('tools')}"]
+    if common:
+        lines.append("  blocked for both  " + ", ".join(printable(rule) for rule in common))
     if policy.get("external_inputs"):
         lines.append(f"  also read outside the project: {patterns('external_inputs')}")
     return "\n".join(lines)
@@ -119,11 +126,18 @@ def diff_lines(before: Path, after: Path, paths: list[str]) -> list[str]:
         except UnicodeDecodeError:
             lines.append(f"(binary file {printable(name)} changed)")
             continue
-        for line in difflib.unified_diff(old, new, f"{name} (before)", f"{name} (after)", lineterm=""):
-            line = printable(line, limit=200)
-            if line.startswith("+") and not line.startswith("+++"):
-                line = style(line, "32")
-            elif line.startswith("-") and not line.startswith("---"):
-                line = style(line, "31")
-            lines.append(line)
+        lines.extend(diff_text(name, old, new))
+    return lines
+
+
+def diff_text(name: str, old: list[str], new: list[str]) -> list[str]:
+    """Format a diff without writing either file to a session directory."""
+    lines = []
+    for line in difflib.unified_diff(old, new, f"{name} (before)", f"{name} (after)", lineterm=""):
+        line = printable(line, limit=200)
+        if line.startswith("+") and not line.startswith("+++"):
+            line = style(line, "32")
+        elif line.startswith("-") and not line.startswith("---"):
+            line = style(line, "31")
+        lines.append(line)
     return lines

@@ -94,14 +94,11 @@ class MediatedWorkspace:
         if os.path.lexists(self.original_policy.root / INPUTS):
             raise ValueError(f"Project uses the reserved name {INPUTS}")
         self.output.mkdir(mode=0o700)
-        # Refuse aliases before copying: copying a hardlink under a permitted
-        # name must not erase the fact that it aliases a protected input.
-        for path in self.original_policy.root.rglob("*"):
-            info = path.lstat()
-            if stat.S_ISLNK(info.st_mode) or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
-                raise ValueError("Alias/special-file support is not validated")
-            if stat.S_ISREG(info.st_mode) and info.st_nlink != 1:
-                raise ValueError("Hardlinked input requires explicit handling")
+        # Omit private Git metadata, including HEAD, instead of presenting
+        # empty placeholders that trigger repeated startup reads by OpenCode.
+        hide_git = (self.original_policy.is_sensitive((".git",))
+                    and self.original_policy.denied((".git",), self.original_policy.deny_write)
+                    and not any(name == ".git" or name.startswith(".git/") for _, name in self.exceptions))
         withheld: dict[str, int] = {}
 
         def withhold(directory: str, names: list[str]) -> set[str]:
@@ -109,6 +106,15 @@ class MediatedWorkspace:
             for name in names:
                 path = Path(directory) / name
                 relative = path.relative_to(self.original_policy.root).as_posix()
+                if hide_git and relative == ".git":
+                    skipped.add(name)
+                    continue
+                # Validate each directory before copytree descends into it.
+                info = path.lstat()
+                if stat.S_ISLNK(info.st_mode) or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+                    raise ValueError("Alias/special-file support is not validated")
+                if stat.S_ISREG(info.st_mode) and info.st_nlink != 1:
+                    raise ValueError("Hardlinked input requires explicit handling")
                 if (path.is_file() and self.original_policy.is_sensitive((relative,))
                         and ("read", relative) not in self.exceptions):
                     skipped.add(name)

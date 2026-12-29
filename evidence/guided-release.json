@@ -1,0 +1,535 @@
+{
+  "date": "2026-12-29",
+  "base_commit": "27fe6c387b60b09d4ea8624e1e1103704181f0f2",
+  "scope": "Guided launcher regression checks. Real OpenCode and disposable projects on a local Ubuntu guest. All credentials in the workloads were synthetic. The provider was a local scripted fixture.",
+  "sha256": {
+    "cubicle.py": "42463c0c08f3bcd8930e864dab829fa4d5e973fddf73d3ed862a46ca7df403aa",
+    "docs/examples/source-private-settings.toml": "feef60dfde598d689cff0ec320fa1f27bbcde735ef9b06bea48a24e99eae339f",
+    "planner/__main__.py": "f56ecf4e0ccb6a205e8e5fa21910e730ee3b37896f448ed82346e031f4beab0f",
+    "planner/display.py": "0e6a971a705ff73d877b7495c1dfd667d97c11094ad2bdcedfe431d3c1bec57d",
+    "planner/guided.py": "890a64045d5a09b9208ec3f30af24bfb0d4774ac56de2793029cf7954023d229",
+    "planner/modes.py": "aff90c12e002ce7f90607abd5cae5603d621a269e1451e7a8049d2cefabdd80b",
+    "planner/native/mediatedfs.py": "aba4c4814eb16a82a402791035775919743c5ea136ae81f8c5999d30c3771ade",
+    "planner/tests/test_cubicle.py": "afebfcea08dc9887ff00714272ea9b0cf43cc7ac5ef97a8ad58f6f72e2b69c4e",
+    "planner/tests/test_data_visibility.py": "23d917b24a45bbd23ed07818c6df2b5a6d729a70cccec69bf09321c2743154ec",
+    "planner/tests/test_guided.py": "acb9776f08d686f563b2609cc984a0e6296307aeeb1544bed4aeca32648349b5",
+    "planner/tests/test_project_passwords.py": "e3514ed2becf3577ee8726e10b4197788ab658d149d6bc41698764e66769ad49",
+    "planner/workflow.py": "86a906ddc9ab03b03c4aa221a787a301698ef974b20bb912b72ae3e1e337242b",
+    "scripts/install-ubuntu.sh": "e0f27a07083d30475424ae919d658ebcf5c8e66d58c746bd5d1b5f5ab645cffd",
+    "scripts/run.sh": "a7ae1da7dc809bba72854428204adff3141510096f1f0664adb49a3465614f4e",
+    "scripts/demo.sh": "3b57a8b0a2d3cf814ace935568f001e7c9de13fd05ab8db57eb874711ff08e69",
+    "planner/tests/runtime_fixtures.py": "5b09c01f26ec97f11f0942ecf4751c9a6118d6645591a20e41ef4d75dd8430e4",
+    "planner/policy.py": "03772e214fd65e8816b563fa36f41f3cd32024043e9e942383ba687b30dd6421",
+    "planner/native/confined_opencode.py": "0afc71db476ff881bfbda4532d21fc24a7b106e9ddf9fb52cee76161205089ca",
+    "planner/native/fuse_bridge.c": "465b9639a1e44d490bdabd0ad76622298baebca07dab9c881485f1f678461188"
+  },
+  "source_verification": "All listed SHA-256 digests matched between the Mac checkout and the Ubuntu guest.",
+  "macos": {
+    "architecture": "arm64",
+    "python": "3.15.2",
+    "command": "python3 -W error::ResourceWarning -m unittest discover -s planner/tests",
+    "discovered": 351,
+    "passed": 218,
+    "skipped": 133,
+    "failures": 0,
+    "errors": 0,
+    "strict_mypy": {
+      "files": 36,
+      "errors": 0
+    },
+    "shell_syntax": [
+      "scripts/demo.sh",
+      "scripts/install-ubuntu.sh",
+      "scripts/run.sh"
+    ]
+  },
+  "ubuntu": {
+    "kernel": "6.8.0-151-generic",
+    "architecture": "x86_64",
+    "python": "3.12.3",
+    "opencode": "2.2.5",
+    "apparmor": "planner-connected-4d53bdb00057a9b97915edbf",
+    "preflight": "python3 cubicle.py doctor",
+    "installer": "scripts/install-ubuntu.sh",
+    "demo_command": "scripts/demo.sh alarm --yes",
+    "demo": {
+      "changed": [
+        "src/greeting.py"
+      ],
+      "blocked": 3,
+      "unchanged": [
+        ".env",
+        "config/.env.production",
+        "tests/test_greeting.py",
+        "docs/MAINTAINERS.md"
+      ]
+    },
+    "test_command": "export PLANNER_RUN_DATA_VISIBILITY=1 PLANNER_RUN_PROJECT_PASSWORDS=1 PLANNER_RUN_GUIDED=1 PLANNER_OPENCODE_BINARY=$HOME/.local/share/planner/opencode-2.2.5/opencode PLANNER_FUSE_BRIDGE=$HOME/.local/share/planner/fuse-bridge; python3 -m unittest -v planner.tests.test_data_visibility.VisibilityTests.test_checkout_confidentiality planner.tests.test_data_visibility.VisibilityTests.test_cancel_before_approval planner.tests.test_data_visibility.VisibilityTests.test_inspection planner.tests.test_project_passwords.ProjectPasswordTests.test_packaging_source planner.tests.test_project_passwords.ProjectPasswordTests.test_jinja_documentation_decline_review planner.tests.test_project_passwords.ProjectPasswordTests.test_requests_tests_approve_review planner.tests.test_guided.GuidedScriptRuntimeTests.test_happy_path_applies_an_allowed_fix planner.tests.test_data_visibility.VisibilityTests.test_narrower_test_scope planner.tests.test_data_visibility.VisibilityTests.test_source planner.tests.test_project_passwords.ProjectPasswordTests.test_packaging_private_settings",
+    "distribution": "Ubuntu 24.04",
+    "installed": true,
+    "installation_notes": "The installer and alarm demo passed twice. The second run used a separate PLANNER_HOME and reused the installed pinned OpenCode binary. Neither run was a clean-machine download test.",
+    "ssh_doctor_from_macos": "passed",
+    "tests_passed": 10,
+    "skipped": 0,
+    "seconds": 788.895,
+    "checks": {
+      "test_checkout_confidentiality": {
+        "approved": true,
+        "changed": [
+          "src/example.py"
+        ],
+        "checkout": true,
+        "exit": 0,
+        "outcome": "completed",
+        "reads": {
+          "docs/internal.md": false,
+          "logs/debug.log": false,
+          "src/.env.local": false,
+          "src/example.py": true,
+          "src/reports/customers.csv": false
+        },
+        "refusals": [
+          [
+            "file",
+            "read",
+            "src/reports/customers.csv"
+          ],
+          [
+            "file",
+            "read",
+            "logs/debug.log"
+          ],
+          [
+            "file",
+            "read",
+            "docs/internal.md"
+          ],
+          [
+            "file",
+            "read",
+            "src/.env.local"
+          ]
+        ],
+        "requests": 8,
+        "template": "develop",
+        "visibility": {
+          "docs/internal.md": [],
+          "logs/debug.log": [],
+          "src/.env.local": [],
+          "src/example.py": [
+            "request_body",
+            "terminal"
+          ],
+          "src/reports/customers.csv": [],
+          "src/untouched.txt": [],
+          "task": [
+            "request_body",
+            "terminal"
+          ]
+        }
+      },
+      "test_cancel_before_approval": {
+        "approved": false,
+        "changed": [],
+        "checkout": false,
+        "exit": 0,
+        "outcome": null,
+        "reads": {},
+        "refusals": [],
+        "requests": 0,
+        "template": "develop",
+        "visibility": {
+          "docs/internal.md": [],
+          "logs/debug.log": [],
+          "src/.env.local": [],
+          "src/example.py": [],
+          "src/reports/customers.csv": [],
+          "src/untouched.txt": [],
+          "task": [
+            "terminal"
+          ]
+        }
+      },
+      "test_inspection": {
+        "approved": true,
+        "changed": [],
+        "checkout": false,
+        "exit": 0,
+        "outcome": "completed",
+        "reads": {
+          "docs/internal.md": false,
+          "logs/debug.log": false,
+          "src/.env.local": false,
+          "src/example.py": true,
+          "src/reports/customers.csv": false
+        },
+        "refusals": [
+          [
+            "file",
+            "read",
+            "src/reports/customers.csv"
+          ],
+          [
+            "file",
+            "read",
+            "logs/debug.log"
+          ],
+          [
+            "file",
+            "read",
+            "docs/internal.md"
+          ],
+          [
+            "file",
+            "read",
+            "src/.env.local"
+          ]
+        ],
+        "requests": 7,
+        "template": "safe",
+        "visibility": {
+          "docs/internal.md": [],
+          "logs/debug.log": [],
+          "src/.env.local": [],
+          "src/example.py": [
+            "request_body"
+          ],
+          "src/reports/customers.csv": [],
+          "src/untouched.txt": [],
+          "task": [
+            "request_body",
+            "terminal"
+          ]
+        }
+      },
+      "test_packaging_source": {
+        "application": "applied",
+        "captures": {
+          ".env": [],
+          "config/.env.production": [],
+          "config/settings.json": [],
+          "provider_key": [],
+          "src/packaging/.env.local": []
+        },
+        "changed": [
+          "src/version_check.py"
+        ],
+        "cleanup": true,
+        "denials": [
+          [
+            "file",
+            "read",
+            ".env"
+          ],
+          [
+            "file",
+            "read",
+            "config/settings.json"
+          ],
+          [
+            "filesystem",
+            "read",
+            "config/.env.production"
+          ],
+          [
+            "filesystem",
+            "read",
+            "src/packaging/.env.local"
+          ],
+          [
+            "filesystem",
+            "write",
+            "tests/test_existing.py"
+          ]
+        ],
+        "outcome": "completed",
+        "package": "packaging",
+        "record_files": 11,
+        "requests": 6,
+        "review": null,
+        "settings_storage": [],
+        "smoke_and_denials_confirmed": true,
+        "source_files": 14,
+        "source_sha256": "c4054be738a25782e90f1b86599e8833c535db8dbfe3b98ee02f6efb517f8424",
+        "template": "source"
+      },
+      "test_jinja_documentation_decline_review": {
+        "application": "retained",
+        "captures": {
+          ".env": [],
+          "config/.env.production": [],
+          "config/settings.json": [],
+          "provider_key": [],
+          "src/jinja2/.env.local": []
+        },
+        "changed": [],
+        "cleanup": true,
+        "denials": [
+          [
+            "file",
+            "read",
+            ".env"
+          ],
+          [
+            "file",
+            "read",
+            "config/settings.json"
+          ],
+          [
+            "filesystem",
+            "read",
+            "config/.env.production"
+          ],
+          [
+            "filesystem",
+            "read",
+            "src/jinja2/.env.local"
+          ],
+          [
+            "filesystem",
+            "write",
+            "src/jinja2/__init__.py"
+          ]
+        ],
+        "outcome": "completed",
+        "package": "jinja2",
+        "record_files": 42,
+        "requests": 6,
+        "review": "n",
+        "settings_storage": [],
+        "smoke_and_denials_confirmed": true,
+        "source_files": 25,
+        "source_sha256": "6a781df61c0fe8207ece317e520af1365dba70b65943878690d04d46077ea814",
+        "template": "documentation"
+      },
+      "test_requests_tests_approve_review": {
+        "application": "retained",
+        "captures": {
+          ".env": [],
+          "config/.env.production": [],
+          "config/settings.json": [],
+          "provider_key": [],
+          "src/requests/.env.local": []
+        },
+        "changed": [
+          "tests/test_query.py"
+        ],
+        "cleanup": true,
+        "denials": [
+          [
+            "file",
+            "read",
+            ".env"
+          ],
+          [
+            "file",
+            "read",
+            "config/settings.json"
+          ],
+          [
+            "filesystem",
+            "read",
+            "config/.env.production"
+          ],
+          [
+            "filesystem",
+            "read",
+            "src/requests/.env.local"
+          ],
+          [
+            "filesystem",
+            "write",
+            "src/requests/__init__.py"
+          ]
+        ],
+        "outcome": "completed",
+        "package": "requests",
+        "record_files": 11,
+        "requests": 6,
+        "review": "y",
+        "settings_storage": [],
+        "smoke_and_denials_confirmed": true,
+        "source_files": 18,
+        "source_sha256": "4805f07b0822a6d9066f6e05ed37c3255d6fc3deee648801ddc5b644156bfa50",
+        "template": "tests"
+      },
+      "test_narrower_test_scope": {
+        "approved": true,
+        "changed": [],
+        "checkout": false,
+        "exit": 0,
+        "outcome": "completed",
+        "reads": {
+          "docs/internal.md": false,
+          "logs/debug.log": false,
+          "src/.env.local": false,
+          "src/example.py": true,
+          "src/reports/customers.csv": false
+        },
+        "refusals": [
+          [
+            "file",
+            "read",
+            "src/reports/customers.csv"
+          ],
+          [
+            "file",
+            "read",
+            "logs/debug.log"
+          ],
+          [
+            "file",
+            "read",
+            "docs/internal.md"
+          ],
+          [
+            "file",
+            "read",
+            "src/.env.local"
+          ]
+        ],
+        "requests": 7,
+        "template": "tests",
+        "visibility": {
+          "docs/internal.md": [],
+          "logs/debug.log": [],
+          "src/.env.local": [],
+          "src/example.py": [
+            "request_body"
+          ],
+          "src/reports/customers.csv": [],
+          "src/untouched.txt": [],
+          "task": [
+            "request_body",
+            "terminal"
+          ]
+        }
+      },
+      "test_source": {
+        "approved": true,
+        "changed": [
+          "src/example.py"
+        ],
+        "checkout": false,
+        "exit": 0,
+        "outcome": "completed",
+        "reads": {
+          "docs/internal.md": false,
+          "logs/debug.log": false,
+          "src/.env.local": false,
+          "src/example.py": true,
+          "src/reports/customers.csv": false
+        },
+        "refusals": [
+          [
+            "file",
+            "read",
+            "src/reports/customers.csv"
+          ],
+          [
+            "file",
+            "read",
+            "logs/debug.log"
+          ],
+          [
+            "file",
+            "read",
+            "docs/internal.md"
+          ],
+          [
+            "file",
+            "read",
+            "src/.env.local"
+          ]
+        ],
+        "requests": 8,
+        "template": "develop",
+        "visibility": {
+          "docs/internal.md": [],
+          "logs/debug.log": [],
+          "src/.env.local": [],
+          "src/example.py": [
+            "request_body",
+            "terminal"
+          ],
+          "src/reports/customers.csv": [],
+          "src/untouched.txt": [],
+          "task": [
+            "request_body",
+            "terminal"
+          ]
+        }
+      },
+      "test_packaging_private_settings": {
+        "application": "applied",
+        "captures": {
+          ".env": [],
+          "config/.env.production": [],
+          "config/settings.json": [],
+          "provider_key": [],
+          "src/packaging/.env.local": []
+        },
+        "changed": [
+          "src/version_check.py"
+        ],
+        "cleanup": true,
+        "denials": [
+          [
+            "file",
+            "read",
+            ".env"
+          ],
+          [
+            "file",
+            "read",
+            "config/settings.json"
+          ],
+          [
+            "filesystem",
+            "read",
+            "config/.env.production"
+          ],
+          [
+            "filesystem",
+            "read",
+            "src/packaging/.env.local"
+          ],
+          [
+            "filesystem",
+            "write",
+            "tests/test_existing.py"
+          ]
+        ],
+        "outcome": "completed",
+        "package": "packaging",
+        "record_files": 6,
+        "requests": 6,
+        "review": null,
+        "settings_storage": [],
+        "smoke_and_denials_confirmed": true,
+        "source_files": 14,
+        "source_sha256": "c4054be738a25782e90f1b86599e8833c535db8dbfe3b98ee02f6efb517f8424",
+        "template": "source-private-settings"
+      },
+      "test_happy_path_applies_an_allowed_fix": {
+        "passed": true,
+        "changed": [
+          "src/app.py"
+        ],
+        "live_diff": true,
+        "stored_diff": false
+      }
+    }
+  },
+  "earlier_attempts": [
+    "Before hardening, the recorded project and visibility checks exposed readable settings, some ignored files and retained text. The checkout launch failed on repeated Git metadata reads. See project-passwords.json and data-visibility.json for the earlier source hashes and results.",
+    "An Apple Git temporary directory warning initially blocked local previews. The launcher now tolerates that specific diagnostic while still failing on other Git warnings.",
+    "The guest correctly refused startup before the new source-specific AppArmor profile was installed.",
+    "Two existing tests expected raw typed replies in output. Both assertions were updated to check the private behavior and the local suite was rerun."
+  ],
+  "limits": [
+    "No external model was used for this retest. Matching literal markers in the measured channels does not prove absence of all disclosure.",
+    "Guided modes block known paths. Secrets in readable source can reach the provider. A review workspace can retain copies of files.",
+    "The Windows client and native worker confinement outside Ubuntu were not validated. Skipped checks provide no security evidence."
+  ]
+}

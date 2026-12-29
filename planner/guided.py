@@ -1,4 +1,4 @@
-"""Guided runs on the user's own project, behind scripts/run.sh.
+"""Guided runs on the user's own project, from cubicle.py.
 
 One command proposes the worker's permissions, asks the user to approve them,
 runs the confined worker, shows the result and asks about each access request.
@@ -7,7 +7,6 @@ task permissions; access requests, sensitive disclosure, applying held changes
 and resuming a suspended worker always need the user's own answer.
 """
 
-import argparse
 from collections.abc import Callable
 from dataclasses import dataclass
 import hashlib
@@ -16,7 +15,7 @@ import os
 from pathlib import Path
 import re
 import shlex
-import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,14 +24,15 @@ import time
 from typing import Any, TextIO
 
 from .alerts import companion, printable
-from .display import STOPPED, decision_lines, diff_lines, operator_lines, show_policy, shown, style, wait
-from .policy import Policy
+from .display import STOPPED, decision_lines, diff_text, operator_lines, show_policy, shown, style, wait
+from .modes import ignored_paths
+from .policy import Policy, matches
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = "worker"
 TASK_SECONDS = 4 * 3600  # Room for several runs; the task is closed when the session ends.
 RUN_SECONDS, TIMEOUT = 1200, 180  # As scripts/demo.sh.
-DIFF_LINES = 40  # The result shows this much of the diff; ``log`` shows all of it.
+DIFF_LINES = 40
 COPY_LIMIT = 1024 * 1024  # Larger files are not copied for the diff.
 FINAL_ATTEMPT_STATES = ("finished", "failed", "cancelled", "blocked")
 
@@ -95,7 +95,7 @@ def preflight(settings: Settings) -> str | None:
 
 
 class Console:
-    """The terminal, with everything shown or answered also kept in console.log."""
+    """Record decisions separately from task text, typed answers and file contents."""
 
     def __init__(self, stdin: TextIO, stdout: TextIO, stderr: TextIO) -> None:
         self.stdin, self.stdout, self.stderr = stdin, stdout, stderr
@@ -113,6 +113,11 @@ class Console:
 
     def say(self, text: str = "") -> None:
         self._write(self.stdout, text + "\n")
+
+    def display_only(self, text: str) -> None:
+        with self.lock:
+            self.stdout.write(text + "\n")
+            self.stdout.flush()
 
     def heading(self, text: str) -> None:
         self.say()
@@ -133,8 +138,8 @@ class Console:
             self._write(self.stdout, "\n")
             return None
         answer = line.rstrip("\r\n")
-        # A terminal has already shown the answer; piped input has not.
-        self._write(None if self.stdin.isatty() else self.stdout, printable(answer) + "\n")
+        # Never echo or store typed answers. Decisions are recorded separately.
+        self._write(None if self.stdin.isatty() else self.stdout, "\n")
         return answer
 
     def ask(self, question: str, default: bool = False) -> bool:
@@ -143,7 +148,7 @@ class Console:
         if answer is None:
             return False
         answer = answer.strip().lower()
-        return default if not answer else answer.startswith("y")
+        return default if not answer else answer in ("y", "yes")
 
 
 class Planner:
@@ -212,10 +217,13 @@ class Guide:
     """One guided session: a task on one project, run as often as the user asks."""
 
     def __init__(self, settings: Settings, project: Path, prompt: str, *, plan: bool = False,
-                 review: bool = False, yes: bool = False, planner: Planner | None = None,
+                 review: bool = False, yes: bool = False, template: str = "safe",
+                 policy_path: Path | None = None,
+                 planner: Planner | None = None,
                  console: Console | None = None) -> None:
         self.settings, self.project, self.prompt = settings, project, prompt
         self.plan, self.review, self.yes = plan, review, yes
+        self.template, self.policy_path = template, policy_path
         self.records = project_directory(settings.home, project)
         self.planner = planner or Planner(self.records / "state.sqlite")
         self.console = console or Console(sys.stdin, sys.stdout, sys.stderr)
@@ -236,7 +244,7 @@ class Guide:
         (self.records / "sessions").mkdir(mode=0o700, exist_ok=True)
         self.session = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-"), dir=self.records / "sessions"))
         self.console.log = (self.session / "console.log").open("a", encoding="utf-8")
-        self.data = {"created": time.time(), "project": str(self.project), "prompt": self.prompt,
+        self.data = {"created": time.time(), "project": str(self.project),
                      "mode": "review" if self.review else "auto", "planned": self.plan,
                      "state": str(self.planner.state), "task": None, "approved": False, "runs": []}
         self.save()
@@ -257,7 +265,11 @@ class Guide:
         say = self.console.say
         say(style("Planner", "1") + " - a confined coding agent works on your project")
         say("Project  " + printable(str(self.project), limit=1000))
-        say("Task     " + printable(self.prompt, limit=500))
+        self.console.display_only("Task     " + printable(self.prompt, limit=500))
+        say("Model    " + printable(self.settings.model) + " at " + printable(self.settings.provider_url))
+        if not self.plan:
+            say("Mode     " + self.template)
+        say("Changes  " + ("review before applying" if self.review else "apply authorized edits automatically"))
         proposal = self.propose()
         self.task = proposal["id"]
         self.data["task"] = self.task
@@ -305,17 +317,24 @@ class Guide:
     def propose(self) -> dict[str, Any]:
         lifetime = ("--task-seconds", str(TASK_SECONDS))
         if not self.plan:
-            return dict(self.planner.call(*lifetime, "propose", str(self.project), "--template", "source"))
+            if self.policy_path is not None:
+                selection = ("--policy", str(self.policy_path))
+            elif self.template in ("safe", "develop"):
+                selection = ("--mode", self.template)
+            else:
+                selection = ("--template", self.template)
+            proposal = self.planner.call(*lifetime, "propose", str(self.project), "--guided", *selection)
+            return {**proposal, "template": self.template}
         self.console.say()
         self.console.say(f"Asking {printable(self.settings.model)} to propose the worker's permissions...")
         try:
             proposal = dict(self.planner.call(
-                *lifetime, "plan", str(self.project), "--prompt", self.prompt, "--model", self.settings.model,
+                *lifetime, "plan", str(self.project), "--guided", "--prompt", self.prompt, "--model", self.settings.model,
                 "--provider-url", self.settings.provider_url, "--api-key-env", self.settings.key_env,
                 "--timeout", str(TIMEOUT)))  # A large model can take minutes; the CLI default is 10 seconds.
         except Stop as error:
             raise Stop(f"The model's proposal was not usable: {error}. "
-                       "Run again without --plan to use the built-in source template.") from None
+                       "Run again without --plan to use Safe mode.") from None
         self.console.say(f"The model narrowed the trusted {printable(str(proposal['template']))} template. "
                          "It cannot grant more than that template allows.")
         return proposal
@@ -341,7 +360,7 @@ class Guide:
             self.console.say("The held changes stay available until the task expires. To apply them later:")
             self.console.say("  " + printable(command, limit=2000))
         self.console.say()
-        self.console.say("Full log:  scripts/run.sh log " + printable(shlex.quote(str(self.project)), limit=1000))
+        self.console.say("Full log:  python3 cubicle.py log " + printable(shlex.quote(str(self.project)), limit=1000))
         self.console.say("Saved in   " + printable(str(self.session), limit=1000))
         if self.console.log is not None:
             self.console.log.close()
@@ -356,25 +375,42 @@ class Guide:
         extra = {Path(item["resource"]).relative_to(self.project).as_posix() for item in approvals
                  if item["operation"] == "write" and item["state"] == "approved"
                  and Path(item["resource"]).is_relative_to(self.project)}
+        if not self.policy.write:
+            return sorted(extra)
         found = []
         for directory, folders, files in os.walk(self.project):
             folders[:] = [name for name in folders if name != ".git"]
             for name in files:
                 relative = (Path(directory) / name).relative_to(self.project).as_posix()
-                if relative in extra or self.policy.denied((relative,), self.policy.write):
+                if relative in extra or any(matches(relative, rule) for rule in self.policy.write):
                     found.append(relative)
         return found
 
-    def copy(self, source: Path, destination: Path, paths: list[str]) -> None:
-        """Copy small, regular, non-sensitive files so the diff can be shown later."""
+    def snapshot(self, source: Path, paths: list[str]) -> dict[str, str]:
+        """Keep bounded, readable text in memory for the live diff only."""
         assert self.policy is not None
+        remaining = 16 * COPY_LIMIT
+        contents = {}
         for relative in paths:
             path = source / relative
-            if (self.policy.is_sensitive((relative,)) or path.is_symlink() or not path.is_file()
-                    or path.stat().st_size > COPY_LIMIT):
+            if (not path.is_relative_to(source) or self.policy.is_sensitive((relative,))
+                    or not any(matches(relative, pattern) for pattern in self.policy.read)):
                 continue
-            (destination / relative).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, destination / relative)
+            try:
+                if path.resolve() != path or not path.is_file():
+                    continue
+                with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+                    info = os.fstat(stream.fileno())
+                    limit = min(remaining, COPY_LIMIT)
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+                        continue
+                    data = stream.read(limit + 1)
+                if len(data) <= limit and b"\0" not in data:
+                    contents[relative] = data.decode("utf-8")
+                    remaining -= len(data)
+            except (OSError, UnicodeError, RuntimeError):
+                continue
+        return contents
 
     def run_worker(self, number: int) -> tuple[dict[str, Any] | None, bool, bool]:
         """One confined run and its saved records: the result, whether it went well,
@@ -382,7 +418,10 @@ class Guide:
         assert self.task is not None
         directory = self.session / f"run-{number}"
         directory.mkdir()
-        self.copy(self.project, directory / "before", self.writable())
+        assert self.policy is not None
+        if not set(ignored_paths(self.project)) <= set(self.policy.deny_read) & set(self.policy.deny_write):
+            raise Stop("Ignored paths changed. Start a new task to review the updated permissions.")
+        before = self.snapshot(self.project, self.writable())
         history = self.planner.call("history", self.task)
         entry: dict[str, Any] = {"number": number, "decisions_after": history[-1]["id"] if history else 0,
                                  "attempt": None, "attempt_state": None, "requests": [], "applied": None}
@@ -409,12 +448,16 @@ class Guide:
         if application.get("state") == "retained" and application.get("journal"):
             self.held = str(result["attempt"])
             source = Path(application["journal"]).parent / "fs" / "backing"
-        self.copy(source, directory / "after", [str(change["path"]) for change in application.get("changes", [])])
+        after = self.snapshot(source, [str(change["path"]) for change in application.get("changes", [])])
         self.save()
         rows = [row for row in self.planner.call("history", self.task) if row["id"] > entry["decisions_after"]]
-        lines, problems = outcome(directory, result, rows, self.project, self.policy, DIFF_LINES)
+        lines, problems = outcome(result, rows, self.project, self.policy,
+                                  None if self.review else DIFF_LINES, (before, after))
         self.console.heading("Result")
-        self.console.say("\n".join(lines))
+        summary, _, diff = "\n".join(lines).partition("\n\n")
+        self.console.say(summary)
+        if diff:
+            self.console.display_only("\n" + diff)
         suspended = self.suspended(result)
         for problem in [] if suspended else problems:  # A suspension is explained instead.
             self.console.error(problem)
@@ -442,7 +485,8 @@ class Guide:
         entry = self.data["runs"][-1]
         entry["applied"] = False
         self.console.say()
-        self.console.say("The changes are held for your review; your project is unchanged so far.")
+        self.console.say("The changes are held for review. Your project is unchanged.")
+        self.console.say("Declining leaves a private workspace on disk for later application.")
         if not self.console.ask("Apply them now?"):
             self.save()
             return True
@@ -544,8 +588,9 @@ class Guide:
         return "refused"
 
 
-def outcome(directory: Path, result: dict[str, Any], rows: list[dict[str, Any]], project: Path,
-            policy: Policy | None, limit: int | None) -> tuple[list[str], list[str]]:
+def outcome(result: dict[str, Any], rows: list[dict[str, Any]], project: Path,
+            policy: Policy | None, limit: int | None,
+            snapshots: tuple[dict[str, str], dict[str, str]] | None = None) -> tuple[list[str], list[str]]:
     """Plain-language result lines for one run, and the problems that make it a failure."""
     application = result.get("application") or {}
     state = application.get("state")
@@ -578,25 +623,27 @@ def outcome(directory: Path, result: dict[str, Any], rows: list[dict[str, Any]],
     if not problems and not paths and not refused and not stopped:
         lines.append("  The model made no changes and tried nothing. If you expected changes, check "
                      "PLANNER_MODEL, PLANNER_PROVIDER_URL and the API key.")
-    before, after = directory / "before", directory / "after"
+    if snapshots is None:
+        return lines, problems
+    before, after = snapshots
     diff, missing = [], []
     for change in changes:
         name, operation = str(change["path"]), change["operation"]
         if operation not in ("add", "modify", "delete"):
             continue
         if ((policy is not None and policy.is_sensitive((name,)))
-                or (operation != "add" and not (before / name).is_file())
-                or (operation != "delete" and not (after / name).is_file())):
+                or (operation != "add" and name not in before)
+                or (operation != "delete" and name not in after)):
             missing.append(shown(name, project))
         else:
-            diff += diff_lines(before, after, [name])
+            diff += diff_text(name, before.get(name, "").splitlines(), after.get(name, "").splitlines())
     if diff:
         visible = diff if limit is None else diff[:limit]
         lines += [""] + ["  " + line for line in visible]
         if len(visible) < len(diff):
-            lines.append(f"  ... {len(diff) - len(visible)} more lines in the log")
+            lines.append(f"  ... {len(diff) - len(visible)} more lines omitted")
     if missing:
-        lines.append("  Not shown (protected, or larger than 1 MiB): " + ", ".join(missing))
+        lines.append("  Not shown (protected, unavailable, binary or over the size limit): " + ", ".join(missing))
     return lines, problems
 
 
@@ -619,7 +666,7 @@ def latest(home: Path, project: str | None) -> Path:
             found.append((data["created"], directory))
     if not found:
         where = f" for {printable(project)}" if project else ""
-        raise Stop(f"No runs found{where}. Start one with: scripts/run.sh PROJECT \"TASK\"")
+        raise Stop(f"No runs found{where}. Start one with: python3 cubicle.py run PROJECT \"TASK\"")
     return max(found)[1]
 
 
@@ -649,11 +696,12 @@ def show_log(directory: Path, out: TextIO) -> None:
     say("Files: " + printable(str(directory), limit=1000))
     say()
     say(style("Task", "1"))
-    say("\n".join("  " + printable(line, limit=500) for line in str(data["prompt"]).splitlines()))
+    say("  Task text and file diffs are omitted from this report.")
     say()
     if isinstance(proposal, dict):
-        origin = (f"proposed by the model from the {printable(str(proposal.get('template')))} template"
-                  if data.get("planned") else "the built-in source template")
+        template = printable(str(proposal.get("template", "source")))
+        origin = (f"proposed by the model from the {template} template" if data.get("planned")
+                  else "your custom policy" if template == "custom" else f"the built-in {template} template")
         say(style("Permissions", "1") + f" - {origin}, " + ("approved" if data.get("approved") else "not approved"))
         say(indent(show_policy(proposal).splitlines(), "  "))
     else:
@@ -675,7 +723,7 @@ def show_log(directory: Path, out: TextIO) -> None:
         if not isinstance(result, dict):
             say("    The worker did not finish; see console.log.")
         else:
-            lines, problems = outcome(run, result, rows, project, policy, None)
+            lines, problems = outcome(result, rows, project, policy, None)
             say(indent(lines + ["  problem: " + problem for problem in problems], "  "))
         if entry.get("applied") is not None:
             say("    held changes " + ("applied by you" if entry["applied"] else "not applied"))
@@ -691,62 +739,8 @@ def show_log(directory: Path, out: TextIO) -> None:
                     + ("  (sensitive)" if request.get("sensitive") else ""))
     say()
     say(style("Saved files", "1"))
-    for name, meaning in (("console.log", "everything the run printed"),
+    for name, meaning in (("console.log", "run summary and alerts"),
                           ("report.html", "provenance report; open it in a browser"),
                           ("audit.json", "complete permission records")):
         if (directory / name).is_file():
             say(f"  {printable(str(directory / name), limit=1000)}  ({meaning})")
-
-
-def parser() -> argparse.ArgumentParser:
-    cli = argparse.ArgumentParser(prog="scripts/run.sh", description=__doc__)
-    commands = cli.add_subparsers(dest="command", required=True)
-    for name in ("check", "run"):
-        command = commands.add_parser(name)
-        command.add_argument("project")
-        command.add_argument("prompt")
-        command.add_argument("--plan", action="store_true")
-        command.add_argument("--review", action="store_true")
-        command.add_argument("--yes", action="store_true")
-        command.add_argument("--home", type=Path, required=True)
-        command.add_argument("--model", required=True)
-        command.add_argument("--provider-url", required=True)
-        command.add_argument("--api-key-env", required=True)
-        command.add_argument("--opencode", type=Path, required=True)
-        command.add_argument("--fuse-helper", type=Path, required=True)
-    log = commands.add_parser("log")
-    log.add_argument("project", nargs="?")
-    log.add_argument("--home", type=Path, required=True)
-    return cli
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
-    try:
-        if args.command == "log":
-            show_log(latest(args.home, args.project), sys.stdout)
-            return 0
-        if not args.prompt.strip():
-            raise Stop("Say what the worker should do, e.g.: scripts/run.sh ~/code/app \"Fix the failing test\"")
-        settings = Settings(args.home.resolve(), args.model, args.provider_url, args.api_key_env,
-                            args.opencode, args.fuse_helper)
-        check_provider(settings)
-        project, _ = locate(args.home, args.project)
-        if args.command == "check":
-            return 0
-        reason = preflight(settings)
-        if reason is not None:
-            print("BLOCKED: " + printable(reason, limit=500), file=sys.stderr)
-            raise Stop("The planner cannot run safely yet; the reason is above. "
-                       "Re-running scripts/install-ubuntu.sh usually fixes it.")
-        return Guide(settings, project, args.prompt, plan=args.plan, review=args.review, yes=args.yes).main()
-    except Stop as error:
-        print("ERROR: " + str(error), file=sys.stderr)
-        return 1
-    except KeyboardInterrupt:
-        print("\nStopped.", file=sys.stderr)
-        return 130
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

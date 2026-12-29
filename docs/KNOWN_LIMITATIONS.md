@@ -56,7 +56,34 @@ Accepted on one Ubuntu guest; see its [limits](CONNECTED_RUNTIME.md#limits). Als
   Linux counterpart to OpenBSD's `unveil`, could add an independent
   kernel-enforced path restriction, but it is not implemented.
 
+### Guided runs
+
+- [Safe, Develop and Custom](QUICKSTART.md#choose-a-mode) add path denials to guided tasks.
+  Raw operator policies can be broader.
+  Ignored paths are computed before launch from project `.gitignore` files, without Git's global or local exclude lists.
+  This does not inspect file contents, prevent intentional exception approvals or protect secrets in ordinary source files.
+- Session summaries retain paths and decisions.
+  A private workspace held for review may contain project files beyond the ones the worker opened.
+  Protect the records directory and review its retention before using sensitive projects.
+  Older logs and snapshots are not migrated or deleted.
+- Use a stable project tree and keep the trusted launcher separate from it.
+  Symlinks, hard links and special files can prevent a launch even inside ignored directories.
+  Large dependency trees and large ignore lists may make preparation slow.
+
 ## Other execution modes and platforms
+
+The [SSH launcher](QUICKSTART.md#use-an-ubuntu-guest-from-macos-or-windows) keeps the supervisor, project and worker together on Ubuntu.
+It requires a trusted guest and SSH connection.
+It sends the command and streams terminal input and output, including prompts and displayed diffs.
+A disconnected terminal does not prove cancellation.
+Check the guest's records and use [recovery](CONNECTED_RUNTIME.md) before retrying interrupted work.
+
+Native support requires separate filesystem mediation and process containment.
+Apple's [FSKit](https://developer.apple.com/documentation/fskit) provides user-space filesystems through an app extension.
+On Windows, [AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation) and [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) are candidates for isolating a worker and managing its process tree.
+A Windows implementation would also need a way to mediate file operations and recheck changes against native path and file identities.
+Neither platform can enable native execution until the real worker passes the [permission and cleanup tests](PLAN_PLANNER.md#verification-and-comparative-evidence).
+
 
 - **Live project:** `Backend.run()` refuses all launches. A backend needs its own
   complete contract for dynamic path denials, aliases, file replacement, runtime

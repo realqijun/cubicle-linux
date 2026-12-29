@@ -30,13 +30,16 @@ def parser() -> argparse.ArgumentParser:
     planning.add_argument("--model", required=True)
     planning.add_argument("--provider-url", required=True)
     planning.add_argument("--api-key-env")
+    planning.add_argument("--guided", action="store_true")
     planning.add_argument("--worker", default="worker")
     planning.add_argument("--timeout", type=float, default=10)
     planning.add_argument("--max-response-bytes", type=int, default=1024 * 1024)
     proposal = commands.add_parser("propose", help="Create a policy proposal without starting work")
     proposal.add_argument("project", type=Path)
+    proposal.add_argument("--guided", action="store_true")
     selection = proposal.add_mutually_exclusive_group(required=True)
     selection.add_argument("--policy", type=Path)
+    selection.add_argument("--mode", choices=("safe", "develop"))
     selection.add_argument("--template", choices=("source", "inspection", "tests", "documentation"))
     for name in ("review", "status", "history", "cancel", "export", "workers", "templates", "attempts", "reconcile",
                  "applications"):
@@ -152,10 +155,15 @@ def execute(args: argparse.Namespace, supervisor: Supervisor) -> Any:
         return plan(supervisor, args.project, args.prompt,
                     ConnectorConfig(args.model, timeout_seconds=args.timeout, provider=provider),
                     credential=credential, worker_id=args.worker,
-                    max_response_bytes=args.max_response_bytes)
+                    max_response_bytes=args.max_response_bytes, guided=args.guided)
     if command == "propose":
-        path = args.policy if args.policy else Path(__file__).parent / "templates" / f"{args.template}.toml"
-        task_id = supervisor.propose(Policy.load(args.project, path))
+        if args.guided or args.mode:
+            from .modes import guided_policy
+            policy = guided_policy(args.project, args.mode or args.template or "custom", args.policy)
+        else:
+            path = args.policy if args.policy else Path(__file__).parent / "templates" / f"{args.template}.toml"
+            policy = Policy.load(args.project, path)
+        task_id = supervisor.propose(policy)
         return supervisor.status(task_id)
     if command in ("review", "status"):
         return supervisor.status(args.task)

@@ -184,7 +184,7 @@ class GuideTests(GuidedCase):
         stdout, stderr = io.StringIO(), io.StringIO()
         console = Console(io.StringIO(answers), stdout, stderr)
         with patch.dict(os.environ, {"NO_COLOR": "1", "GUIDED_TEST_KEY": "dummy-fixture-credential"}):
-            guide = Guide(settings, self.project, "Change VALUE to 2 in src/app.py.", planner=planner,
+            guide = Guide(settings, self.project, "Change VALUE to 2 in src/app.py.", planner=planner, template="source",
                           console=console, **options)
             status = guide.main()
         self.planner, self.session = planner, guide.session
@@ -279,12 +279,31 @@ class GuideTests(GuidedCase):
         finally:
             supervisor.close()
 
+    def test_typed_text_is_neither_approval_nor_saved(self):
+        self.assertEqual(self.guide("yesterday was private\n", []), 0, self.stderr)
+        self.assertEqual(self.planner.run_args, [])
+        self.assertNotIn("yesterday", (self.session / "console.log").read_text())
+        self.assertNotIn("yesterday", self.stdout)
+
+    def test_new_ignore_match_after_approval_stops_launch(self):
+        original = Guide.run_worker
+
+        def change(guide, number):
+            (self.project / ".gitignore").write_text("src/app.py\n")
+            return original(guide, number)
+
+        with patch.object(Guide, "run_worker", change):
+            self.assertEqual(self.guide("y\n", []), 1)
+        self.assertIn("Ignored paths changed", self.stderr)
+        self.assertEqual(self.planner.run_args, [])
+        self.unchanged(*ORIGINAL)
+
     def test_declining_the_permissions_cancels_and_runs_nothing(self):
         status = self.guide("n\n", [])
         self.assertEqual(status, 0, self.stderr)
         self.assertIn("Permissions for the worker, in " + str(self.project), self.stdout)
         self.assertIn("write  src/**, outputs/**  except tests/**", self.stdout)
-        self.assertIn("Approve? [y/N] n\nNot approved, so nothing ran. Your project is unchanged.", self.stdout)
+        self.assertIn("Approve? [y/N] \nNot approved, so nothing ran. Your project is unchanged.", self.stdout)
         self.assertEqual(self.planner.run_args, [])
         self.assertEqual(self.status(), "cancelled")
         self.assertEqual(self.planner.named("approve-task"), [])
@@ -308,8 +327,13 @@ class GuideTests(GuidedCase):
         for name in ("session.json", "console.log", "proposal.json", "audit.json", "report.html", "run-1/run.json"):
             self.assertTrue((self.session / name).is_file(), name)
         self.assertEqual(self.status(), "cancelled")  # Closed once the session ended.
-        self.assertIn("Full log:  scripts/run.sh log " + str(self.project), self.stdout)
-        self.assertEqual((self.session / "console.log").read_text(), self.stdout + self.stderr)
+        self.assertIn("Full log:  python3 cubicle.py log " + str(self.project), self.stdout)
+        for file in ("session.json", "console.log"):
+            saved = (self.session / file).read_text()
+            self.assertNotIn("VALUE = 2", saved)
+            self.assertNotIn("Change VALUE", saved)
+        self.assertFalse((self.session / "run-1/before").exists())
+        self.assertFalse((self.session / "run-1/after").exists())
 
     def test_yes_approves_the_permissions_but_never_an_access_request(self):
         run = worker_run(refuse=[("write", "tests/test_app.py", "file")])
@@ -417,7 +441,7 @@ class GuideTests(GuidedCase):
         self.assertEqual(args[args.index("--mode") + 1], "review")
         self.assertIn("  held       src/app.py  (not in your project yet)", self.stdout)
         self.assertIn("  -VALUE = 1\n  +VALUE = 2\n", self.stdout)
-        self.assertIn("Apply them now? [y/N] y\nApplied to your project.", self.stdout)
+        self.assertIn("Apply them now? [y/N] \nApplied to your project.", self.stdout)
         self.assertEqual((self.project / "src/app.py").read_text(), "VALUE = 2\n")
         self.assertEqual(self.status(), "cancelled")
 
@@ -478,7 +502,7 @@ class GuideTests(GuidedCase):
         result = self.script("log", str(self.project))
         self.assertEqual(result.returncode, 0, result.stderr)
         log = result.stdout
-        self.assertIn("Change VALUE to 2 in src/app.py.", log)
+        self.assertNotIn("Change VALUE to 2 in src/app.py.", log)
         self.assertIn("Permissions - the built-in source template, approved", log)
         first = log[log.index("Run 1"):log.index("Run 2")]
         self.assertRegex(first, r"\d\d:\d\d:\d\d  BLOCKED  write tests/test_app.py  \(file: ")
@@ -486,9 +510,9 @@ class GuideTests(GuidedCase):
         self.assertIn("read .env - refused  (sensitive)", first)
         second = log[log.index("Run 2"):]
         self.assertIn("changed    tests/test_app.py", second)
-        self.assertIn("+APPROVED", second)
+        self.assertNotIn("+APPROVED", second)
         self.assertNotIn("BLOCKED", second)
-        self.assertIn("console.log  (everything the run printed)", log)
+        self.assertIn("console.log  (run summary and alerts)", log)
         latest = self.script("log")
         self.assertEqual(latest.stdout, log)
         other = self.base / "other"
@@ -520,14 +544,14 @@ class GuideTests(GuidedCase):
 
 class ScriptTests(GuidedCase):
     def test_argument_errors_fail_before_anything_is_created(self):
-        cases = [((), "Give a project folder and a task"),
-                 ((str(self.project),), "Give a project folder and a task"),
-                 ((str(self.project), "task", "extra"), "Give a project folder and a task"),
-                 ((str(self.project), "task", "--force"), "Unknown option: --force"),
+        cases = [((), "project, task"),
+                 ((str(self.project),), "required: task"),
+                 ((str(self.project), "task", "extra"), "unrecognized arguments: extra"),
+                 ((str(self.project), "task", "--force"), "unrecognized arguments: --force"),
                  ((str(self.base / "missing"), "task"), "is not a directory"),
                  (("project/README.md", "task"), "is not a directory"),
                  ((str(self.project), "  "), "Say what the worker should do"),
-                 (("log", "a", "b"), "Usage: scripts/run.sh log [PROJECT]")]
+                 (("log", "a", "b"), "unrecognized arguments: b")]
         for args, message in cases:
             with self.subTest(args=args):
                 result = self.script(*args)
@@ -548,40 +572,18 @@ class ScriptTests(GuidedCase):
     def test_help(self):
         result = self.script("--help")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("access requests are always asked", result.stdout)
+        self.assertIn("never extra access", result.stdout)
 
-    def test_missing_runtime_points_at_the_installer(self):
-        result = self.script("project", "Fix it", "--yes")  # A relative project, from the caller's folder.
+    def test_refuse_before_asking_for_a_key_or_creating_records(self):
+        result = self.script("project", "Fix it", "--yes")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("The planner runtime is not installed in " + str(self.home), result.stdout)
-        self.assertIn("scripts/install-ubuntu.sh", result.stderr)
-
-    def test_the_key_is_asked_hidden_exported_and_never_on_a_command_line(self):
-        runtime = self.home / "opencode-2.2.5"
-        runtime.mkdir(parents=True)
-        for path in (runtime / "opencode", self.home / "fuse-bridge"):
-            path.write_text("#!/bin/sh\nexit 1\n")  # Present but unusable: the startup check refuses it.
-            path.chmod(0o700)
-        calls = self.base / "python-calls.txt"
-        wrapper = self.binaries / "python3"
-        wrapper.unlink()
-        wrapper.write_text("#!/bin/sh\nprintf 'ARGV %s\\n' \"$*\" >> " + shlex.quote(str(calls)) + "\n"
-                           "if [ -n \"${GUIDED_TEST_KEY:-}\" ]; then echo 'KEY set' >> " + shlex.quote(str(calls))
-                           + "; fi\nexec " + shlex.quote(sys.executable) + " \"$@\"\n")
-        wrapper.chmod(0o700)
-        key = "guided-secret-key-4711"
-        result = self.script(str(self.project), "Fix it", input=key + "\n")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("The planner cannot run safely yet", result.stderr)
-        self.assertNotIn(key, result.stdout + result.stderr)
-        log = calls.read_text()
-        self.assertNotIn(key, log)
-        self.assertRegex(log, r"ARGV -m planner\.guided check .*\nARGV -m planner\.guided run .*\nKEY set\n$")
-        for path in self.base.rglob("*"):
-            if path.is_file():
-                self.assertNotIn(key.encode(), path.read_bytes(), path)
-        missing = self.script(str(self.project), "Fix it")
-        self.assertIn("No API key", missing.stderr)
+        self.assertNotIn("API key", result.stdout + result.stderr)
+        self.assertFalse(self.home.exists())
+        if sys.platform == "linux":
+            self.assertIn("scripts/install-ubuntu.sh", result.stderr)
+        else:
+            self.assertIn("ssh HOST doctor", result.stderr)
+            self.assertNotIn("install-ubuntu", result.stderr)
 
 
 class InterruptTests(unittest.TestCase):
@@ -666,7 +668,7 @@ class GuidedScriptRuntimeTests(GuidedCase):
             environment = {**self.environment, "PLANNER_PROVIDER_URL": provider.url,
                            "PLANNER_MODEL": "fixture/model", "GUIDED_TEST_KEY": "dummy-fixture-credential"}
             # Confined startup has exceeded 90 seconds on a loaded guest; each run may take minutes.
-            result = self.script(str(self.project), "Change VALUE to 2 in src/app.py.", *options, input=answers,
+            result = self.script(str(self.project), "Change VALUE to 2 in src/app.py.", "--mode", "develop", *options, input=answers,
                                  env=environment, timeout=1800)
         [session] = project_directory(self.home, self.project).glob("sessions/*")
         console = ANSI.sub("", (session / "console.log").read_text())
@@ -682,7 +684,7 @@ class GuidedScriptRuntimeTests(GuidedCase):
                            "PLANNER_MODEL": "fixture/model", "GUIDED_TEST_KEY": "dummy-fixture-credential"}
             started = lambda _: bool(list(self.home.glob("projects/*/runs/*/fs/backing/src/started.txt")))
             code, output = press_ctrl_c(["bash", str(ROOT / "scripts/run.sh"), str(self.project),
-                                         "Change VALUE to 2 in src/app.py.", "--yes"], self.base, environment, started,
+                                         "Change VALUE to 2 in src/app.py.", "--mode", "develop", "--yes"], self.base, environment, started,
                                         presses=presses)
         self.assertEqual(code, 130, output[-5000:])
         self.assertIn("stopped    you pressed Ctrl-C, so nothing from this run was applied", output)
@@ -713,7 +715,8 @@ class GuidedScriptRuntimeTests(GuidedCase):
         run = json.loads((session / "run-1/run.json").read_text())
         self.assertEqual((run["outcome"], run["application"]["state"]), ("completed", "applied"))
         self.assertIn("  changed    src/app.py", console)
-        self.assertIn("+VALUE = 2", console)
+        self.assertIn("+VALUE = 2", result.stdout)
+        self.assertNotIn("+VALUE = 2", console)
         for name in ("audit.json", "report.html"):
             self.assertTrue((session / name).is_file(), name)
         self.assertNotIn("DUMMY_SECRET", provider.tool_results())
@@ -749,7 +752,7 @@ class GuidedScriptRuntimeTests(GuidedCase):
         result, provider, session, console = self.guided(steps, "y\ny\n", isolate_runs=True)
         self.assertEqual(result.returncode, 0, result.stdout[-5000:] + result.stderr)
         self.assertIn("The worker was suspended because it kept repeating the same blocked operation.", console)
-        self.assertIn("Resume the worker and run again? [y/N] y\nThe next run starts a fresh worker", console)
+        self.assertIn("Resume the worker and run again? [y/N] \nThe next run starts a fresh worker", console)
         self.assertNotIn("Access requests", console)
         self.assertNotIn("Could not resume", console)
         first = json.loads((session / "run-1/run.json").read_text())
@@ -788,7 +791,8 @@ class GuidedScriptRuntimeTests(GuidedCase):
         run = json.loads((session / "run-1/run.json").read_text())
         self.assertEqual(run["application"]["state"], "retained")
         self.assertIn("  held       src/app.py  (not in your project yet)", console)
-        self.assertIn("+VALUE = 2", console)
+        self.assertIn("+VALUE = 2", result.stdout)
+        self.assertNotIn("+VALUE = 2", console)
         self.assertIn("Applied to your project.", console)
         self.assertEqual((self.project / "src/app.py").read_text(), "VALUE = 2\n")
 

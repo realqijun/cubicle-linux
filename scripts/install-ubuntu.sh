@@ -24,7 +24,7 @@ fi
 step "Installing system packages"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq \
-  python3 bubblewrap apparmor apparmor-utils libseccomp2 fuse3 libfuse3-dev gcc curl ca-certificates tar
+  python3 git bubblewrap apparmor apparmor-utils libseccomp2 fuse3 libfuse3-dev gcc curl ca-certificates tar
 
 step "Allowing Bubblewrap to create user namespaces"
 if bwrap --unshare-user --unshare-pid --ro-bind / / /usr/bin/true 2>/dev/null; then

@@ -20,6 +20,7 @@ package's `__main__.py`.
 ```text
 planner/               Git repository root
   README.md
+  cubicle.py           User commands and SSH launcher
   pyproject.toml
   docs/                Guides, architecture and the course report PDF
   evidence/            Sanitized recorded outcomes and source hashes

@@ -158,6 +158,40 @@ with the same two path variables; its results are in the
 `test_guided` runs `scripts/run.sh` on the real runtime with a scripted model
 when `PLANNER_RUN_GUIDED=1` is set with the same two path variables.
 
+### Password and project checks
+
+Run these opt-in tests on a prepared Ubuntu guest with `python3-packaging`, `python3-jinja2` and `python3-requests` installed.
+The tests copy the packages' Python sources into disposable projects.
+They use randomly generated dummy passwords and a local scripted provider.
+No accounts or external provider are needed.
+
+```sh
+export PLANNER_OPENCODE_BINARY="$HOME/.local/share/planner/opencode-2.2.5/opencode"
+export PLANNER_FUSE_BRIDGE="$HOME/.local/share/planner/fuse-bridge"
+PLANNER_RUN_PROJECT_PASSWORDS=1 python3 -m unittest -v planner.tests.test_project_passwords
+```
+
+Each test checks a library operation, permitted and refused file operations, worker cleanup and hashes of the original project files.
+The results distinguish the local provider's request bodies, the terminal and the operator's stored files, including any held workspace.
+The current tests require zero matches for the dummy credentials, including the settings password.
+The [original results](../evidence/project-passwords.json) document the earlier exposure before guided protections were added.
+
+### Data visibility checks
+
+On the same guest with Git and both runtime path variables set, run the following test.
+
+```sh
+PLANNER_RUN_DATA_VISIBILITY=1 python3 -m unittest -v planner.tests.test_data_visibility
+```
+
+The test uses a disposable project and a loopback provider.
+It checks synthetic markers in request bodies, terminal output and local records, and verifies that the guide keeps no file copies for diffs.
+It verifies the sample Git ignore rules with `git check-ignore`.
+The exported fixtures keep Git metadata outside the project so that a startup refusal cannot be mistaken for a successful data check.
+The checkout case requires a completed edit with verified cleanup and no change to Git metadata.
+The [original data visibility results](../evidence/data-visibility.json) include the earlier failed checkout launch.
+See the [release checks](../evidence/guided-release.json) for the retest.
+
 ## Limits
 
 - The policy is enforced by the mediator for paths inside the mount. The jail

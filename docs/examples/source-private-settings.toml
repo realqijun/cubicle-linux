@@ -1,0 +1,10 @@
+# Example for projects that store credentials in config/settings.json.
+# Review the actual secret locations in your project before granting access.
+[files]
+read = ["**"]
+write = ["src/**", "outputs/**"]
+deny_read = [".env*", "**/.env*", ".git/**", "config/settings.json"]
+deny_write = ["tests/**"]
+
+[tools]
+allow = ["file", "shell", "search"]

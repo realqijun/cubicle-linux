@@ -1,6 +1,9 @@
 # Policies and terminal use
 
-The easy path is `scripts/run.sh PROJECT "TASK"`.
+Start with `python3 cubicle.py run PROJECT "TASK"` for Safe mode.
+To edit source code with review, use `python3 cubicle.py run PROJECT "TASK" --mode develop --review`.
+For custom permissions, use `--policy FILE` with a trusted TOML policy.
+The [guided modes](QUICKSTART.md#choose-a-mode) add protections beyond the raw operator templates below.
 It proposes the permissions, asks you to approve them, runs the worker, and asks about each access request; see [the quick start](QUICKSTART.md#4-run-it-on-your-own-project).
 The commands below are what it runs, for when you need finer control.
 
@@ -11,7 +14,7 @@ runtime, launches confined workers with `run`. See the
 
 ## State and policy
 
-Every command requires `--state PATH`. Keep this SQLite file and its sibling
+Every low-level operator command requires `--state PATH`. Keep this SQLite file and its sibling
 `.memory.sqlite` outside the approved project and outside worker access. The
 operator CLI must not be exposed as a worker tool.
 

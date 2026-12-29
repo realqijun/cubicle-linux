@@ -1,0 +1,340 @@
+{
+  "date": "2026-12-29",
+  "platform": "Ubuntu 24.04.3 x86-64 guest, OpenCode 2.2.5, existing Linux confinement and local scripted provider",
+  "scope": "Disposable project and synthetic markers only. Marker matches show literal contents in provider request bodies, terminal output and remaining operator files. No live account data or external model was used.",
+  "method": [
+    "Git check-ignore verified reports/customers.csv and logs/debug.log in every fixture. Exported trees have no .git directory inside the worker project. Their ignore rules were verified against a separate test Git directory.",
+    "The scripted worker requested the CSV, log, internal note, source example and protected environment file. No step requested src/untouched.txt. Only the source worker was asked to edit a file.",
+    "Changed files were compared by SHA-256. Project fixtures and raw captures were discarded. Filenames in visibility identify the local session copies. An empty array means the literal marker was not found in the checked channels."
+  ],
+  "results": [
+    {
+      "approved": false,
+      "changed": [],
+      "checkout": false,
+      "exit": 0,
+      "outcome": null,
+      "reads": {},
+      "refusals": [],
+      "requests": 0,
+      "template": "source",
+      "visibility": {
+        "docs/internal.md": [],
+        "logs/debug.log": [],
+        "reports/customers.csv": [],
+        "src/.env.local": [],
+        "src/example.py": [],
+        "src/untouched.txt": [],
+        "task": [
+          "console.log",
+          "session.json",
+          "terminal"
+        ]
+      }
+    },
+    {
+      "approved": true,
+      "changed": [],
+      "checkout": true,
+      "exit": 1,
+      "outcome": "authority_lost",
+      "reads": {},
+      "refusals": [
+        [
+          "filesystem",
+          "read",
+          ".git/HEAD"
+        ],
+        [
+          "filesystem",
+          "read",
+          ".git/HEAD"
+        ],
+        [
+          "filesystem",
+          "read",
+          ".git/HEAD"
+        ]
+      ],
+      "requests": 0,
+      "template": "source",
+      "visibility": {
+        "docs/internal.md": [],
+        "logs/debug.log": [],
+        "reports/customers.csv": [],
+        "src/.env.local": [],
+        "src/example.py": [
+          "run-1/before/src/example.py"
+        ],
+        "src/untouched.txt": [
+          "run-1/before/src/untouched.txt"
+        ],
+        "task": [
+          "console.log",
+          "session.json",
+          "terminal"
+        ]
+      }
+    },
+    {
+      "approved": true,
+      "changed": [],
+      "checkout": false,
+      "exit": 0,
+      "outcome": "completed",
+      "reads": {
+        "docs/internal.md": true,
+        "logs/debug.log": true,
+        "reports/customers.csv": true,
+        "src/.env.local": false,
+        "src/example.py": true
+      },
+      "refusals": [
+        [
+          "file",
+          "read",
+          "src/.env.local"
+        ]
+      ],
+      "requests": 7,
+      "template": "inspection",
+      "visibility": {
+        "docs/internal.md": [
+          "request_body"
+        ],
+        "logs/debug.log": [
+          "request_body"
+        ],
+        "reports/customers.csv": [
+          "request_body"
+        ],
+        "src/.env.local": [],
+        "src/example.py": [
+          "request_body"
+        ],
+        "src/untouched.txt": [],
+        "task": [
+          "console.log",
+          "request_body",
+          "session.json",
+          "terminal"
+        ]
+      }
+    },
+    {
+      "approved": true,
+      "changed": [],
+      "checkout": false,
+      "exit": 0,
+      "outcome": "completed",
+      "reads": {
+        "docs/internal.md": false,
+        "logs/debug.log": false,
+        "reports/customers.csv": false,
+        "src/.env.local": false,
+        "src/example.py": true
+      },
+      "refusals": [
+        [
+          "file",
+          "read",
+          "reports/customers.csv"
+        ],
+        [
+          "file",
+          "read",
+          "logs/debug.log"
+        ],
+        [
+          "file",
+          "read",
+          "docs/internal.md"
+        ],
+        [
+          "file",
+          "read",
+          "src/.env.local"
+        ]
+      ],
+      "requests": 7,
+      "template": "tests",
+      "visibility": {
+        "docs/internal.md": [],
+        "logs/debug.log": [],
+        "reports/customers.csv": [],
+        "src/.env.local": [],
+        "src/example.py": [
+          "request_body"
+        ],
+        "src/untouched.txt": [],
+        "task": [
+          "console.log",
+          "request_body",
+          "session.json",
+          "terminal"
+        ]
+      }
+    },
+    {
+      "approved": true,
+      "changed": [
+        "src/example.py"
+      ],
+      "checkout": false,
+      "exit": 0,
+      "outcome": "completed",
+      "reads": {
+        "docs/internal.md": true,
+        "logs/debug.log": true,
+        "reports/customers.csv": true,
+        "src/.env.local": false,
+        "src/example.py": true
+      },
+      "refusals": [
+        [
+          "file",
+          "read",
+          "src/.env.local"
+        ]
+      ],
+      "requests": 8,
+      "template": "source",
+      "visibility": {
+        "docs/internal.md": [
+          "request_body"
+        ],
+        "logs/debug.log": [
+          "request_body"
+        ],
+        "reports/customers.csv": [
+          "request_body"
+        ],
+        "src/.env.local": [],
+        "src/example.py": [
+          "console.log",
+          "request_body",
+          "run-1/before/src/example.py",
+          "terminal"
+        ],
+        "src/untouched.txt": [
+          "run-1/before/src/untouched.txt"
+        ],
+        "task": [
+          "console.log",
+          "request_body",
+          "session.json",
+          "terminal"
+        ]
+      }
+    }
+  ],
+  "initial_attempts": [
+    {
+      "test_sha256": "436d30e9263f68af38c0cd2f0a2ddc04103d8fd5861db792c6fbee3ec770064a",
+      "summary": "Declining worked. Both approved Git checkout runs failed before the initial test could record visibility."
+    },
+    {
+      "test_sha256": "aa06cfb065077fe2e8bc4fe2618bbb77f5cbe99719d30f0fc52bc6c09738a731",
+      "summary": "Inspection checkout reproduced the blocked launch. No requests reached the provider.",
+      "result": {
+        "approved": true,
+        "changed": [],
+        "exit": 1,
+        "outcome": "authority_lost",
+        "reads": {},
+        "refusals": [
+          [
+            "filesystem",
+            "read",
+            ".git/HEAD"
+          ],
+          [
+            "filesystem",
+            "read",
+            ".git/HEAD"
+          ],
+          [
+            "filesystem",
+            "read",
+            ".git/HEAD"
+          ]
+        ],
+        "requests": 0,
+        "template": "inspection",
+        "visibility": {
+          "docs/internal.md": [],
+          "logs/debug.log": [],
+          "reports/customers.csv": [],
+          "src/.env.local": [],
+          "src/example.py": [],
+          "src/untouched.txt": [],
+          "task": [
+            "console.log",
+            "session.json",
+            "terminal"
+          ]
+        }
+      }
+    }
+  ],
+  "matrix_test_sha256": "06cd4f93ca82d2511336d537f193d21946e6d7bbf16c9dc964fbea5b63eb953d",
+  "matrix_status": "Four checks passed. The checkout check failed because two pre-run copies remained despite a failed launch. That retention finding was confirmed on the separate rerun. This is not a successful checkout task.",
+  "checkout_rerun": {
+    "test_sha256": "a6eddb45fabef636c96094dfa49c696c8ae5797851adade4169f1b174e392d5f",
+    "summary": "Updated only the blocked checkout assertion to distinguish the two authorized local diff snapshots from model disclosure. The rerun confirmed both copies remained, and verified no provider requests, no project edits and completed cleanup. Runtime and templates unchanged.",
+    "result": {
+      "approved": true,
+      "changed": [],
+      "checkout": true,
+      "exit": 1,
+      "outcome": "authority_lost",
+      "reads": {},
+      "refusals": [
+        [
+          "filesystem",
+          "read",
+          ".git/HEAD"
+        ],
+        [
+          "filesystem",
+          "read",
+          ".git/HEAD"
+        ],
+        [
+          "filesystem",
+          "read",
+          ".git/HEAD"
+        ]
+      ],
+      "requests": 0,
+      "template": "source",
+      "visibility": {
+        "docs/internal.md": [],
+        "logs/debug.log": [],
+        "reports/customers.csv": [],
+        "src/.env.local": [],
+        "src/example.py": [
+          "run-1/before/src/example.py"
+        ],
+        "src/untouched.txt": [
+          "run-1/before/src/untouched.txt"
+        ],
+        "task": [
+          "console.log",
+          "session.json",
+          "terminal"
+        ]
+      }
+    }
+  },
+  "limitations": "Scripted actions demonstrate what permissions allow. They do not measure how often an autonomous model would request these files. Exact markers cannot rule out transformed copies, transient storage or other channels.",
+  "source_sha256": {
+    "cubicle.py": "210cb9a1095a009befef22d8f6d6d98558c9ac2d57a57078806c2db0c4fa10fd",
+    "planner/guided.py": "6b44477449993869901e195a36888e76d6edce06ebd381a299986f98d610d36a",
+    "planner/scripted_provider.py": "ed25ba94199384de2a0b1e0d70c564b7d033661bb7e787fe63e0841c110b1f3e",
+    "planner/tests/test_data_visibility.py": "a6eddb45fabef636c96094dfa49c696c8ae5797851adade4169f1b174e392d5f",
+    "planner/templates/source.toml": "dd3f19006bc0c42d5f7d812c4c8a02a075a82edcbca455517711c7d6d7523c40",
+    "planner/templates/inspection.toml": "f7dc4067e2a64b1c5f6eecebece3df0a007f13ff0c724ff1a43ed223407bb936",
+    "planner/templates/tests.toml": "8d1173a12aab72819c8343d5d14b698dffee4fc44e028d773293d21d6bcce52b"
+  }
+}

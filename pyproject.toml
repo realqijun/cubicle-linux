@@ -7,7 +7,7 @@ description = "Deterministic filesystem authorization and provenance supervisor"
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["planner"]
+files = ["planner", "cubicle.py"]
 exclude = ["planner/tests/"]
 
 [[tool.mypy.overrides]]

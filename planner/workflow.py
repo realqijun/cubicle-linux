@@ -14,6 +14,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Requ
 
 from .connector import ConnectorConfig
 from .context import ModelContext
+from .modes import preset, protect
 from .policy import Policy, validate_patterns
 from .provenance import Provenance
 from .records import Grant
@@ -30,7 +31,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 def plan(supervisor: Supervisor, project: Path, prompt: str, config: ConnectorConfig,
          *, credential: str | None = None, worker_id: str = "worker",
-         max_response_bytes: int = 1024 * 1024) -> dict[str, Any]:
+         max_response_bytes: int = 1024 * 1024, guided: bool = False) -> dict[str, Any]:
     """Call the explicit provider and persist a proposal, never an approval.
 
     Raw prompts, model output and credentials stay in memory. Only the validated
@@ -44,7 +45,8 @@ def plan(supervisor: Supervisor, project: Path, prompt: str, config: ConnectorCo
         raise ValueError("An explicit provider and its configured credential are required")
     if max_response_bytes < 1 or not math.isfinite(config.timeout_seconds):
         raise ValueError("Planning limits must be positive and finite")
-    policies = {name: Policy.load(project, Path(__file__).parent / "templates" / f"{name}.toml")
+    templates = Path(__file__).parent / "templates"
+    policies = {name: preset(project, name) if guided else Policy.load(project, templates / f"{name}.toml")
                 for name in TEMPLATES}
     fields = ("read", "write", "deny_read", "deny_write", "tools")
     catalog = {name: {field: policy.as_dict()[field] for field in fields}
@@ -112,7 +114,7 @@ def plan(supervisor: Supervisor, project: Path, prompt: str, config: ConnectorCo
         ceiling = policies[name]
         ceiling.validate_grant(grant)
         policy = replace(ceiling, read=grant.read, write=grant.write, tools=grant.tools)
-        supervisor.revise(task, policy)
+        supervisor.revise(task, protect(policy) if guided else policy)
         return {**supervisor.status(task), "template": name,
                 "worker_proposal": json.loads(json.dumps(asdict(grant))),
                 "planner_record": context.record(output).id}
