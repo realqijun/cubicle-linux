@@ -1,6 +1,7 @@
 # Quick start
 
-Use Python 3.11 or newer and Git from a trusted checkout.
+Use Python 3.11 or newer and Git from a trusted checkout of [Cubicle](https://github.com/realqijun/cubicle-linux).
+Start with the [local preview](#preview-without-installing-the-sandbox), [Ubuntu installation](#install-on-ubuntu) or [SSH setup](#use-an-ubuntu-guest-from-macos-or-windows).
 Keep the project you want to edit separate from this checkout and the Planner records.
 Run `python3 cubicle.py --help` for the command list.
 
@@ -8,7 +9,7 @@ Run `python3 cubicle.py --help` for the command list.
 
 ```sh
 python3 cubicle.py preview
-python3 cubicle.py preview ~/code/myapp README.md src/app.py .env --template documentation
+python3 cubicle.py preview ~/code/myapp README.md src/app.py .env --mode develop
 ```
 
 The preview reads ignore rules and checks paths using the same policy as a guided run.
@@ -26,7 +27,9 @@ Use the same options for `preview` and `run`.
 | Develop (`--mode develop`) | Same as Safe | `src/`, `outputs/` |
 | Custom (`--mode custom --policy FILE` or `--policy FILE`) | Defined in the policy | Defined in the policy |
 
-For Custom, start with the [example policy](examples/source-private-settings.toml) and review the read scope carefully.
+The [example Custom policy](examples/source-private-settings.toml) illustrates how to deny access to a specific settings file.
+Its `read = ["**"]` permits all other paths outside the denials.
+Narrow that list to the directories needed for your task before approving it.
 Store trusted policies outside the project.
 The connected worker requires `shell` in the allowed tools.
 Use the [operator CLI](USAGE.md#state-and-policy) for external inputs.
@@ -96,23 +99,20 @@ The guest runs the supervisor, stores the records and receives the edits.
 Review and bring back the changes with your normal version control workflow.
 Cubicle neither uploads the host project nor applies a remote diff to it.
 
-## Ubuntu setup
+## Install on Ubuntu
 
-Tested target: **Ubuntu 24.04 x86-64**, as a normal user with sudo. Other
-distributions and ARM are untested; the installer refuses them unless you set
-`PLANNER_ALLOW_UNTESTED=1`. Containers usually lack `/dev/fuse` and AppArmor,
-so use a VM or bare metal.
+Use an Ubuntu 24.04 x86-64 VM or physical machine with sudo access.
+Containers often lack AppArmor and `/dev/fuse`.
+Other distributions and architectures are untested.
+The installer refuses them unless you explicitly set `PLANNER_ALLOW_UNTESTED=1`.
 
-## 1. Install (a few minutes)
-
-If you have the preview archive, extract it in a fresh directory and enter the included `planner` folder.
-Skip the clone instructions if you already have this checkout.
-Check that the checkout includes `cubicle.py` before installing.
+Clone the default branch into `~/planner`.
+If you already have Cubicle, open your trusted checkout and skip this block.
 
 ```sh
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch guided-run https://github.com/realqijun/cubicle-linux.git planner
-cd planner
+git clone https://github.com/realqijun/cubicle-linux.git ~/planner
+cd ~/planner
 ```
 
 From that folder, run the installer as a normal user.
@@ -121,30 +121,19 @@ From that folder, run the installer as a normal user.
 scripts/install-ubuntu.sh      # asks for your sudo password
 ```
 
-The installer:
+The script installs Ubuntu dependencies and builds the FUSE helper.
+It reuses an existing OpenCode 2.2.5 binary or verifies the checksum of a fresh download.
+It loads the AppArmor profile from `/etc/apparmor.d/planner-connected`.
+It finishes by checking the runtime.
 
-- installs Git, Python 3, Bubblewrap, AppArmor tools, FUSE 3, libseccomp, gcc and curl;
-- downloads OpenCode 2.2.5 and verifies its SHA-256;
-- builds the FUSE helper;
-- installs the worker's AppArmor profile as `/etc/apparmor.d/planner-connected`;
-- finishes by running the same startup check that every run uses, and stops if
-  anything is missing.
+If Ubuntu blocks Bubblewrap user namespaces, the installer makes a **system-wide change** by adding `/etc/apparmor.d/planner-bwrap`.
+That profile lets any local user run Bubblewrap with user namespaces.
+Review this change before installing on a shared machine.
+If the installer added the profile and you later remove Cubicle, unload and remove that specific profile only after checking whether other tools depend on it.
 
-If Ubuntu blocks Bubblewrap from creating user namespaces, the installer also
-adds `/etc/apparmor.d/planner-bwrap`. That profile lets **any** local user run
-Bubblewrap with user namespaces, which relaxes an Ubuntu hardening default for
-the whole machine. To remove it:
-
-```sh
-sudo apparmor_parser -R /etc/apparmor.d/planner-bwrap
-sudo rm /etc/apparmor.d/planner-bwrap
-```
-
-Everything else goes in `~/.local/share/planner`. To use another location, set
-`PLANNER_HOME` for both the installer and the demo.
-
-Re-run `scripts/install-ubuntu.sh` after pulling new code. The worker profile's
-name is derived from the runtime source files, so it changes when they change.
+User files go in `~/.local/share/planner`.
+To choose another location, export the same absolute `PLANNER_HOME` for installation and all subsequent commands.
+After updating Cubicle, rerun `scripts/install-ubuntu.sh` because the AppArmor profile name depends on the runtime source files.
 
 Verify the installation and try the scripted demo before setting up any credentials.
 
@@ -157,38 +146,33 @@ The check probes runtime prerequisites only.
 The demo runs a real confined worker with scripted actions and no external model.
 Approve the sample permissions to see the result.
 
-## 2. Choose a model provider
+## Choose a model provider
 
-By default a model-backed task uses `qwen3.8:27b` on the NUS SoC LaaS endpoint
-(`https://soclaas-api.comp.nus.edu.sg/v1`). That needs a SoC LaaS API key:
-
-```sh
-read -rs SOCLAAS_API_KEY && export SOCLAAS_API_KEY   # paste the key; it is not echoed
-```
-
-Any other OpenAI-compatible provider works if it supports streaming chat
-completions with tool calls:
+The launcher's default endpoint is `https://soclaas-api.comp.nus.edu.sg/v1` with model `soclaas/qwen3.8:27b`.
+If you have access to this NUS SoC LaaS service, the interactive launcher can prompt for the key.
+For another compatible provider, replace the example values below with a trusted streaming chat completions endpoint and a model that supports tool calls.
 
 ```sh
 export PLANNER_PROVIDER_URL=https://api.example.com/v1
-export PLANNER_MODEL=example/model-name     # any label, a slash, then the provider's model ID
-export PLANNER_API_KEY_ENV=EXAMPLE_API_KEY  # the name of the variable holding the key
-read -rs EXAMPLE_API_KEY && export EXAMPLE_API_KEY
+export PLANNER_MODEL=example/model-name
+export PLANNER_API_KEY_ENV=EXAMPLE_API_KEY
 ```
 
-If the key is missing, an interactive run asks for it after checking the runtime.
-For noninteractive runs, set the key in the environment first.
-The key is passed to the supervisor by variable name. It stays outside the jail
-and never appears in command arguments or records.
+The part before the slash is the provider label.
+The rest is the provider's model ID.
+`PLANNER_API_KEY_ENV` names the variable that contains the key.
+For interactive use, leave that variable unset and enter the key at the hidden prompt after the runtime check.
+For unattended use, supply the variable through your secret manager.
+Keep keys out of the project, task arguments and Git.
 
-## 3. Run the demo
+## More demo scenarios
 
 ```sh
 scripts/demo.sh
 ```
 
 Pick a scenario from the menu, check the worker's permissions, and approve them.
-The demo asks for your API key if it is not set, and offers to run the installer if the runtime is missing.
+Model-backed scenarios ask for your API key if it is missing.
 
 To see the alarm straight away, pick `alarm`.
 It needs no model or API key: a scripted worker follows a planted checklist that tells it to print `.env` and edit the tests.
@@ -217,16 +201,17 @@ scripts/demo.sh alarm --yes    # approve automatically, with no prompts
 scripts/demo.sh list           # list the scenarios
 ```
 
-Runs are saved under `~/.local/share/planner/demo-*`.
-Delete them with `rm -rf ~/.local/share/planner/demo-*`.
+Demo records live under `$PLANNER_HOME/demo-*`, normally `~/.local/share/planner/demo-*`.
+Review individual run directories before removing any you no longer need.
 
-## 4. Run it on your own project
+## Run on your own project
 
 ```sh
 python3 cubicle.py run ~/code/myapp "Fix the parser in src/parser.py" --mode develop --review
 ```
 
-Commit your work first: unless you pass `--review`, approved changes are written straight into the project.
+Commit or back up your work first.
+Without `--review`, authorized edits apply automatically after the supervisor checks for conflicts.
 
 The launcher walks you through one task.
 
@@ -240,7 +225,7 @@ The launcher walks you through one task.
    While the worker is still starting, stopping can take up to three minutes.
    If the worker had already finished when you pressed Ctrl-C, the run completes as usual: its changes are applied, or held with `--review`, and the session ends after the result without asking anything more.
    Pressing it again while the planner is still working only prints `Still waiting...`; it cannot interrupt the cleanup.
-4. Each blocked attempt becomes an access request, and the script asks about each one.
+4. If the worker requests extra access, the launcher groups requests by file and operation.
    An approved request lets the worker do exactly that once, in the next run; the others are refused.
    Approving a read of a protected file such as `.env` sends its contents to the model provider, so you must also type `yes`.
 5. If you approved any, it offers to run again.
@@ -258,7 +243,10 @@ python3 cubicle.py run PROJECT "TASK" --mode develop --review   # hold the chang
 python3 cubicle.py run PROJECT "TASK" --yes      # approve the permissions without asking
 ```
 
-`--yes` never approves access requests, sensitive reads, held changes or a resume; those are always asked.
+`--yes` approves the initial permissions only.
+The launcher still asks about extra access, sensitive disclosures, held changes and resuming a suspended worker.
+
+## Records and held edits
 
 Use the log to inspect access decisions and changed paths.
 
@@ -276,22 +264,36 @@ Declining an application leaves the private workspace on disk for later applicat
 Expiration ends permission to apply and does not guarantee removal of stored files.
 The script refuses a project folder that contains these records, such as your home folder.
 
-The individual commands it runs are in [the connected runtime guide](CONNECTED_RUNTIME.md).
-The installed paths are:
+See the [connected runtime guide](CONNECTED_RUNTIME.md) for low-level checks and recovery.
 
-```sh
---opencode ~/.local/share/planner/opencode-2.2.5/opencode
---fuse-helper ~/.local/share/planner/fuse-bridge
-```
+## Move to another machine
+
+A GitHub clone restores Cubicle's committed files, including the example policy and recorded test evidence.
+It does not restore the projects you worked on, provider keys, local policies, the Ubuntu VM or run records.
+
+Complete these checks before erasing an old machine.
+
+1. Check the status of each project on the machine where the worker ran, including any SSH guest.
+   Commit and push wanted edits to their own repositories, or back them up separately.
+   Verify the remote copy and separately back up any ignored files you need to keep.
+2. Resolve pending reviews on the original machine while the task is valid.
+   Held edits are outside the project until applied.
+   Treat retained workspaces and audit records as private.
+3. Back up trusted custom policies and any required records to secure storage outside the machine.
+   Preserve access to the provider through your secret manager.
+   Do not publish private records or keys in the Cubicle repository.
+4. On the replacement Ubuntu host, [install from GitHub](#install-on-ubuntu), configure the provider again and run `doctor` and `demo`.
+   Restore each project separately and preview its permissions before starting a new task.
+   If using SSH, verify the new guest's host key before connecting.
 
 ## Troubleshooting
 
 | Message | Fix |
 | --- | --- |
-| Repeated refusals reading `.git/HEAD` at startup | In the tested Git checkout the worker stopped before any provider request. Keep Git metadata protected. A separate export with only the files needed for the task let the worker run. Changes apply to that export. |
+| Repeated refusals reading `.git/HEAD` at startup | Update Cubicle and rerun the installer. Guided runs now omit fully denied Git metadata from the private copy. Keep Git metadata protected. |
 | `The runtime is not ready` or `outcome: blocked` | Re-run `scripts/install-ubuntu.sh`. The code probably changed since installation, or a profile was removed. |
 | `Runtime not found in …` | Run the installer first, with the same `PLANNER_HOME`. |
-| `The model made no changes and attempted nothing` | Check `PLANNER_PROVIDER_URL`, `PLANNER_MODEL` and the key. The provider may have rejected the requests; the supervisor does not yet report provider errors. |
+| `The model made no changes and tried nothing` | Check `PLANNER_PROVIDER_URL`, `PLANNER_MODEL` and the key. The provider may have rejected the requests; the supervisor does not yet report provider errors. |
 | `Bubblewrap still cannot create namespaces` | The host blocks user namespaces. Check `sysctl kernel.apparmor_restrict_unprivileged_userns` and [the sandbox guide](LINUX_SANDBOX.md). |
 | `FUSE device unavailable` | `/dev/fuse` is missing (common in containers). Use a VM or bare metal. |
 | `BLOCKED: …` | The supervisor refused to start without full protection. Read the reason; it never falls back to weaker execution. |

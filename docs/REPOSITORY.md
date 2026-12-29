@@ -63,6 +63,11 @@ suite. See the [fixture README](../artifact/README.md).
 
 ## Validation records
 
+Start with the [guided release checks](../evidence/guided-release.json) for the three modes, checkout startup and password handling.
+The earlier [data visibility](../evidence/data-visibility.json) and [project password](../evidence/project-passwords.json) records describe the behavior before the guided protections were added.
+Compare their source hashes before using a result to assess a different checkout.
+The [migration checklist](QUICKSTART.md#move-to-another-machine) explains what to preserve separately from this repository.
+
 The Ubuntu [offline sandbox](LINUX_SANDBOX.md) and the model-connected
 [runtime](CONNECTED_RUNTIME.md) have recorded acceptance on Ubuntu 24.04.3
 x86-64; the generic live-project backend remains gated. See

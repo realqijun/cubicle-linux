@@ -2,7 +2,8 @@
 
 The connected runtime runs a model-connected OpenCode 2.2.5 worker against a
 private copy of the project, then applies its authorized edits to the original.
-It is accepted on Ubuntu 24.04.3 x86-64 only. macOS and Windows are blocked.
+Native worker execution is validated on Ubuntu 24.04 x86-64.
+The [SSH launcher](QUICKSTART.md#use-an-ubuntu-guest-from-macos-or-windows) lets a client run the worker on a trusted Ubuntu guest.
 Other Linux hosts are untested: the startup check verifies prerequisites, not
 the distribution or architecture. See
 [known limitations](KNOWN_LIMITATIONS.md#other-execution-modes-and-platforms).
@@ -35,8 +36,10 @@ the distribution or architecture. See
 
 ## Setup
 
-Run these on the Ubuntu host as the operator. `sudo` is needed only to load
-AppArmor profiles; they last until reboot.
+For normal use, follow the [Ubuntu installer instructions](QUICKSTART.md#install-on-ubuntu).
+The installer writes the worker profile under `/etc/apparmor.d/`.
+The manual commands below assume the dependencies are installed and the operator can write to `/opt/planner`.
+These commands load temporary profiles until reboot.
 
 ```sh
 # FUSE helper (headers from the libfuse3-dev package; runtime library from fuse3)

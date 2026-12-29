@@ -4,8 +4,10 @@ Start with `python3 cubicle.py run PROJECT "TASK"` for Safe mode.
 To edit source code with review, use `python3 cubicle.py run PROJECT "TASK" --mode develop --review`.
 For custom permissions, use `--policy FILE` with a trusted TOML policy.
 The [guided modes](QUICKSTART.md#choose-a-mode) add protections beyond the raw operator templates below.
-It proposes the permissions, asks you to approve them, runs the worker, and asks about each access request; see [the quick start](QUICKSTART.md#4-run-it-on-your-own-project).
-The commands below are what it runs, for when you need finer control.
+See the [guided workflow](QUICKSTART.md#run-on-your-own-project) for approval prompts and review.
+The operator commands below offer finer control.
+The operator CLI uses `--mode auto` and `--mode review` to control when edits apply.
+The guided launcher uses `--mode` for permissions and `--review` to hold edits.
 
 Run commands from the repository root with Python 3.11+. The trusted operator
 CLI creates and inspects control-plane records and, on the accepted Ubuntu
